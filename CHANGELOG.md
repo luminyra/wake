@@ -6,6 +6,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-15
+
+Released as `v0.1.0`.
+
 ### Added
 
 - `Event` model: actor of kind user, agent, service or system with an optional on-behalf-of principal, action, resource with an optional parent, required outcome, reason, request and trace IDs, client and structured attributes, validated with veto.
