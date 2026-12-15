@@ -1,3 +1,5 @@
+<img align="right" src="https://images.luminyra.dev/luminyra/github/wake/logo-v5.webp" alt="A folded paper boat leaving two curved lines behind it." width="96" height="96">
+
 # wake
 
 [![Go Reference](https://pkg.go.dev/badge/github.com/luminyra/wake.svg)](https://pkg.go.dev/github.com/luminyra/wake)
@@ -12,6 +14,8 @@ wake keeps audit trails for Go services. The name is the trail a ship leaves beh
 - **Transactional and append-only.** On PostgreSQL, through [cask](https://github.com/luminyra/cask), an event commits or rolls back with the caller's transaction. A trigger rejects updates.
 - **Tamper evidence.** Optionally, each stream's events form a SHA-256 hash chain that `Verify` checks, and that stays verifiable after old events are purged.
 - **Query and export.** Pages through events by actor, delegation, resource, action, outcome, request, trace and time, with stable cursors. Each event can also be staged in a [dove outbox](https://github.com/luminyra/dove/tree/main/outbox) and streamed to other systems.
+
+<p align="center"><img src="https://images.luminyra.dev/luminyra/github/wake/cover.webp" alt="A red paper boat leaves a curved blue wake and a trail of gold flecks." width="640"></p>
 
 ## Contents
 
@@ -33,6 +37,8 @@ go get github.com/luminyra/wake
 wake needs Go 1.27 or later. The module depends on the standard library and on Luminyra's cask, dove, errs and veto. A store needs a database driver, such as `github.com/jackc/pgx/v5/stdlib` for PostgreSQL.
 
 ## Getting started
+
+<p align="center"><a href="https://images.luminyra.dev/luminyra/github/wake/demo.webp"><img src="https://images.luminyra.dev/luminyra/github/wake/demo.webp" alt="An assistant creates key k-9 for user u-42. Wake records the successful action, redacts the secret and verifies one event in the hash chain." width="760"></a></p>
 
 Open the store on the service's `cask.DB`, create its tables (or copy `Schema()` into a migration) and build a `Recorder`:
 
