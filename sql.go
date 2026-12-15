@@ -17,7 +17,7 @@ type SQLConfig struct {
 	// Table is the events table, "wake_events" by default. The chain heads
 	// live in Table + "_heads". Names are lower-case letters, digits and
 	// underscores.
-	Table string `yaml:"table" json:"table" env:"TABLE" default:"wake_events" usage:"audit events table; heads go in <table>_heads"`
+	Table string `toml:"table" json:"table" env:"TABLE" default:"wake_events" usage:"audit events table; heads go in <table>_heads"`
 }
 
 // SQL is a Store on a cask.DB, for PostgreSQL or SQLite. Events recorded
