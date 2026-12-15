@@ -1,0 +1,18 @@
+# Changelog
+
+All notable changes to this project are documented in this file. The format
+is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Added
+
+- `Event` model: actor of kind user, agent, service or system with an optional on-behalf-of principal, action, resource with an optional parent, required outcome, reason, request and trace IDs, client and structured attributes, validated with veto.
+- `Recorder.Record` fills events from the context's `Origin`, redacts them and appends them in the caller's transaction, or in its own.
+- `Redactor` with safe defaults (secret key suffixes, JWT, bearer, API key, private key, URL password and assignment patterns, length limits) and declarative `Rules` for keys, paths, allowed keys, patterns and limits; `Emails` masking.
+- Per-stream SHA-256 hash chains with `Recorder.Verify`, `Hash`, `Link` and `Checker`.
+- `Recorder.Purge` and `Recorder.Retain`, which remove chain prefixes and keep an anchor so that purged streams still verify.
+- `Recorder.Query` with filters by stream, actor, delegation, resource, parent, action, outcome, request, trace and time, and stable cursor pagination; `ParseQuery` and `Query.Values` for HTTP endpoints.
+- `Options.Export` stages each event through a `dove.Publisher`, such as a dove outbox, in the same transaction.
+- `NewSQL` store on cask for PostgreSQL and SQLite, with an append-only trigger, and `NewMemory` for tests.
