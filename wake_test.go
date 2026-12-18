@@ -260,6 +260,29 @@ func TestCursor(t *testing.T) {
 	}
 }
 
+func TestQueryPage(t *testing.T) {
+	q := Query{Stream: "s", Limit: 2}
+	events := []Event{
+		{ID: "c", OccurredAt: epoch.Add(2 * time.Second)},
+		{ID: "b", OccurredAt: epoch.Add(time.Second)},
+		{ID: "a", OccurredAt: epoch},
+	}
+	page := q.Page(events)
+	if len(page.Events) != 2 || page.Next == "" {
+		t.Fatalf("page = %+v", page)
+	}
+	q.Cursor = page.Next
+	if err := q.Validate(); err != nil {
+		t.Fatalf("cursor of Page rejected: %v", err)
+	}
+	if p, err := q.Position(); err != nil || p.ID != "b" || !p.OccurredAt.Equal(epoch.Add(time.Second)) {
+		t.Fatalf("position = %+v, %v", p, err)
+	}
+	if last := q.Page(events[2:]); len(last.Events) != 1 || last.Next != "" {
+		t.Fatalf("last page = %+v", last)
+	}
+}
+
 func TestChainPrimitives(t *testing.T) {
 	e := &Event{Stream: "s", Attrs: map[string]any{"c": make(chan int)}}
 	if _, err := Hash("", e); !errors.Is(err, ErrInvalid) {

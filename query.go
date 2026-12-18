@@ -140,8 +140,12 @@ func (q *Query) Position() (Position, error) {
 	return Position{OccurredAt: time.UnixMicro(micro).UTC(), ID: string(b[16:])}, nil
 }
 
-// next builds the page from up to Size()+1 events fetched in order.
-func (q *Query) next(events []Event) Page {
+// Page returns the page of q made of events: the events that match q,
+// fetched in q's order from after q's Position, at most Size()+1 of them.
+// When there are more than Size, the page keeps Size and its Next is the
+// cursor after the last one kept. A Store outside this package calls Page
+// to issue cursors that Validate and Position accept.
+func (q *Query) Page(events []Event) Page {
 	n := q.Size()
 	if len(events) <= n {
 		return Page{Events: events}

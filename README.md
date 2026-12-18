@@ -231,6 +231,26 @@ audit, _ := wake.New(wake.NewMemory(), wake.Options{Chain: true})
 
 The memory store stores attributes as canonical JSON and decodes them on read, as the SQL store does, so tests see the same values (`json.Number` for numbers). `Atomic` holds the store and undoes its appends if the function fails.
 
+### Write a store
+
+A service whose database layer is not cask can implement `Store` itself, for example to append events in the transactions of its own ORM. `Link` chains an appended event while the store holds the stream's head, and `Query.Page` turns the events a query fetched into a page whose `Next` cursor `Query.Validate` and `Query.Position` accept:
+
+```go
+func (s *store) Query(ctx context.Context, q wake.Query) (wake.Page, error) {
+    after, err := q.Position() // zero on the first page
+    if err != nil {
+        return wake.Page{}, err
+    }
+    events, err := s.fetch(ctx, q, after, q.Size()+1) // q's filters and order, after the position
+    if err != nil {
+        return wake.Page{}, err
+    }
+    return q.Page(events), nil
+}
+```
+
+Store attributes as canonical JSON and decode them with numbers as `json.Number`, as the stores of this package do, so that chained events verify after a round trip.
+
 ## How it works
 
 `Record` fills the event from the context's origin, defaults its stream and occurrence time, assigns a UUIDv7 ID and the recording time (both times in UTC, to the microsecond, as PostgreSQL keeps them), and validates it with veto. An invalid event fails with `ErrInvalid`. The message names the fields, and a veto error is not exposed, so a service does not answer a client with a 400 for its own mistake. Then `Record` redacts the event and, in one `Store.Atomic` step, appends it and exports it.
@@ -258,7 +278,7 @@ The PostgreSQL schema has a primary key on the ID, a unique `(stream, seq)` for 
 | Build actors | `UserActor`, `AgentActor`, `ServiceActor`, `SystemActor`, `Actor.For` |
 | Record | `New`, `Options`, `Recorder.Record`, `WithOrigin`, `OriginFrom` |
 | Redact | `NewRedactor`, `Rules`, `Pattern`, `DefaultRedactor`, `DefaultKeys`, `DefaultPatterns`, `Emails` |
-| Query | `Recorder.Query`, `Query`, `Page`, `ParseQuery`, `Query.Values`, `Query.Validate` |
+| Query | `Recorder.Query`, `Query`, `Page`, `ParseQuery`, `Query.Values`, `Query.Validate`, `Query.Page` |
 | Verify | `Recorder.Verify`, `Report`, `ChainError`, `ErrTampered`, `Hash`, `Link`, `Checker` |
 | Purge | `Recorder.Purge`, `Recorder.Retain`, `Recorder.Streams` |
 | Store | `Store`, `NewSQL`, `SQLConfig`, `SQL.Schema`, `SQL.CreateTables`, `NewMemory`, `Head` |

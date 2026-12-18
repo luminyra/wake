@@ -105,7 +105,7 @@ func (m *Memory) Query(ctx context.Context, q Query) (Page, error) {
 		}
 		return c
 	})
-	return q.next(out[:min(len(out), q.Size()+1)]), nil
+	return q.Page(out[:min(len(out), q.Size()+1)]), nil
 }
 
 // Chain returns chained events of stream in Seq order.

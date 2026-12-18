@@ -421,7 +421,7 @@ func (s *SQL) Query(ctx context.Context, q Query) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return q.next(events), nil
+	return q.Page(events), nil
 }
 
 // Chain returns chained events of stream in Seq order.

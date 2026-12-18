@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-18
+
+Released as `v0.2.1`.
+
+### Added
+
+- `Query.Page` builds a page and its `Next` cursor from the events a query fetched, so that a `Store` outside this package, such as one on another database layer, can paginate with cursors that `Query.Validate` accepts.
+
 ## [0.2.0] - 2026-12-16
 
 Released as `v0.2.0`.
