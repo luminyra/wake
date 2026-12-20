@@ -35,6 +35,8 @@ func TestRedactorDefaults(t *testing.T) {
 		`{"password": "x"}`:                                                    `{"password":[REDACTED]"}`,
 		"-----BEGIN RSA PRIVATE KEY-----\nMIIE\n-----END RSA PRIVATE KEY-----": "[REDACTED:private_key]",
 		"curl Basic Zm9vOmJhcg==":                                              "curl [REDACTED:credential]",
+		"Authorization: Basic dXNlcjpwYXNz":                                    "Authorization: [REDACTED:credential]",
+		"a basic understanding of Basic auth":                                  "a basic understanding of Basic auth",
 		"plain text, ada@example.com":                                          "plain text, ada@example.com",
 	} {
 		if got := r.String(in); got != want {

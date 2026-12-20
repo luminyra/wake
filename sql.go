@@ -379,6 +379,13 @@ func (s *SQL) Query(ctx context.Context, q Query) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
+	if q.Cursor != "" {
+		// Record assigns UUIDs; a cursor naming any other ID was forged, and
+		// PostgreSQL would reject it as a uuid.
+		if id, err := uuid.Parse(pos.ID); err != nil || id.String() != pos.ID {
+			return Page{}, ErrBadCursor
+		}
+	}
 	var where []string
 	args := cask.Args{"limit": q.Size() + 1}
 	for _, f := range []struct{ col, v string }{

@@ -6,6 +6,17 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-20
+
+Released as `v0.2.2`.
+
+### Fixed
+
+- `SQL.Query` returns `ErrBadCursor` for a forged cursor whose event ID is not a UUID, instead of a PostgreSQL error that HTTP layers answered with a 500.
+- `Memory.Atomic` restores the store correctly when fn calls `Purge` and then fails; it used to panic or keep a half-applied purge.
+- `Memory.Chain` sorts with `cmp.Compare` instead of a subtracting comparator that could overflow.
+- The `Bearer` pattern only redacts a token after `Basic` when it is the base64 of `user:password`, so that ordinary text such as "basic understanding" is no longer replaced.
+
 ## [0.2.1] - 2026-12-18
 
 Released as `v0.2.1`.

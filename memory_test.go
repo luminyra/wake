@@ -1,10 +1,13 @@
 package wake
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 func memoryHarness(t *testing.T) harness {
@@ -40,3 +43,42 @@ func memoryHarness(t *testing.T) harness {
 }
 
 func TestMemoryContract(t *testing.T) { runContract(t, memoryHarness) }
+
+func TestMemoryAtomicRollsBackPurge(t *testing.T) {
+	ctx := t.Context()
+	m := NewMemory()
+	for i := range 3 {
+		e := event("a", fmt.Sprint(i))
+		e.Stream, e.ID, e.OccurredAt = "s", fmt.Sprint(i), epoch.Add(time.Duration(i)*time.Hour)
+		if err := m.Append(ctx, &e, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	before, _ := m.Head(ctx, "s")
+	fail := errors.New("fail")
+	err := m.Atomic(ctx, func(ctx context.Context) error {
+		if n, err := m.Purge(ctx, "s", epoch.Add(2*time.Hour)); err != nil || n != 2 {
+			t.Fatalf("Purge = %d, %v", n, err)
+		}
+		e := event("a", "3")
+		e.Stream, e.ID, e.OccurredAt = "s", "3", epoch.Add(3*time.Hour)
+		if err := m.Append(ctx, &e, true); err != nil {
+			t.Fatal(err)
+		}
+		return fail
+	})
+	if !errors.Is(err, fail) {
+		t.Fatal(err)
+	}
+	if len(m.events) != 3 {
+		t.Fatalf("%d events after rollback, want 3", len(m.events))
+	}
+	for i, e := range m.events {
+		if e.ID != fmt.Sprint(i) || e.Seq != int64(i+1) {
+			t.Fatalf("event %d = %s seq %d", i, e.ID, e.Seq)
+		}
+	}
+	if head, _ := m.Head(ctx, "s"); head != before {
+		t.Fatalf("head = %+v, want %+v", head, before)
+	}
+}

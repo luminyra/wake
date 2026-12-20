@@ -1,6 +1,7 @@
 package wake
 
 import (
+	"cmp"
 	"context"
 	"maps"
 	"slices"
@@ -47,9 +48,11 @@ func (m *Memory) Atomic(ctx context.Context, fn func(context.Context) error) err
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	n, heads := len(m.events), maps.Clone(m.heads)
+	// Append only writes past the saved length and Purge builds a new
+	// slice, so the saved slice still holds the events as they were.
+	events, heads := m.events[:len(m.events):len(m.events)], maps.Clone(m.heads)
 	if err := fn(context.WithValue(ctx, memTx{}, m)); err != nil {
-		m.events, m.heads = m.events[:n:n], heads
+		m.events, m.heads = events, heads
 		return err
 	}
 	return nil
@@ -118,7 +121,7 @@ func (m *Memory) Chain(ctx context.Context, stream string, after, upTo int64, li
 			out = append(out, e.event())
 		}
 	}
-	slices.SortFunc(out, func(a, b Event) int { return int(a.Seq - b.Seq) })
+	slices.SortFunc(out, func(a, b Event) int { return cmp.Compare(a.Seq, b.Seq) })
 	return out[:min(len(out), limit)], nil
 }
 

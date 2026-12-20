@@ -129,6 +129,11 @@ func TestSQLErrors(t *testing.T) {
 	if _, err := s.Query(ctx, Query{Cursor: "x"}); !errors.Is(err, ErrBadCursor) {
 		t.Fatal(err)
 	}
+	forged := Query{}
+	forged.Cursor = forged.cursor(Position{OccurredAt: epoch, ID: "not-a-uuid"})
+	if _, err := s.Query(ctx, forged); !errors.Is(err, ErrBadCursor) {
+		t.Fatalf("forged cursor: %v", err)
+	}
 	if _, err := s.Chain(ctx, "s", 0, 1, 1); err == nil {
 		t.Fatal("chain without a table")
 	}

@@ -1,6 +1,7 @@
 package wake
 
 import (
+	"encoding/base64"
 	"regexp"
 	"slices"
 	"strings"
@@ -22,6 +23,13 @@ type Pattern struct {
 	Replace func(match string) string
 }
 
+// basicCredential reports whether token is the base64 of "user:password",
+// with or without padding.
+func basicCredential(token string) bool {
+	b, err := base64.RawStdEncoding.DecodeString(strings.TrimRight(token, "="))
+	return err == nil && utf8.Valid(b) && strings.IndexByte(string(b), ':') > 0
+}
+
 func (p Pattern) apply(s string) string {
 	if p.Replace != nil {
 		return p.Re.ReplaceAllStringFunc(s, p.Replace)
@@ -34,8 +42,18 @@ var (
 	// JWTs finds JSON Web Tokens and other dotted base64url tokens that
 	// start with a JSON header.
 	JWTs = Pattern{Name: "jwt", Re: regexp.MustCompile(`eyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]*`)}
-	// Bearer finds credentials after an HTTP authentication scheme.
-	Bearer = Pattern{Name: "credential", Re: regexp.MustCompile(`(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`)}
+	// Bearer finds credentials after an HTTP authentication scheme. After
+	// "Basic" it only replaces base64 that decodes to "user:password", so
+	// that prose such as "basic understanding" is kept.
+	Bearer = Pattern{Name: "credential", Re: regexp.MustCompile(`(?i)\b(?:bearer|basic)\s+[A-Za-z0-9._~+/=-]{8,}`),
+		Replace: func(m string) string {
+			// The match is the scheme, spaces and a token without spaces.
+			f := strings.Fields(m)
+			if strings.EqualFold(f[0], "basic") && !basicCredential(f[1]) {
+				return m
+			}
+			return "[REDACTED:credential]"
+		}}
 	// APIKeys finds keys with the well-known prefixes of common providers:
 	// sk-, pk_live_, ghp_, github_pat_, xoxb-, AKIA, AIza, glpat- and more.
 	APIKeys = Pattern{Name: "api_key", Re: regexp.MustCompile(
@@ -68,9 +86,9 @@ var (
 	// does not need.
 	Emails = Pattern{Name: "email", Re: regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`),
 		Replace: func(m string) string {
-			at := strings.LastIndexByte(m, '@')
+			_, domain, _ := strings.CutLast(m, "@")
 			_, n := utf8.DecodeRuneInString(m)
-			return m[:n] + "***" + m[at:]
+			return m[:n] + "***@" + domain
 		}}
 )
 

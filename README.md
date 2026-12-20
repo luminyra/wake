@@ -136,7 +136,7 @@ A stream partitions events for hash chains, retention and listing. Use the tenan
 Redaction runs before an event is stored and before it is exported. It cannot be skipped by leaving an option empty. The defaults:
 
 - Attribute values are replaced with `[REDACTED]` wherever they sit when their key, lower-cased and stripped of `-`, `_`, `.` and spaces, ends with one of `DefaultKeys`. These include `password`, `secret`, `token`, `apikey`, `privatekey`, `credential`, `authorization`, `cookie`, `signature`, `otp` and `recoverycode`. So `X-Api-Key` and `refresh_token` are replaced, and `token_count` is not.
-- Every string attribute, the reason and the user agent go through `DefaultPatterns`: PEM private keys, JWTs, `Bearer` and `Basic` credentials, provider API keys (`sk-…`, `ghp_…`, `xoxb-…`, `AKIA…` and others), the password of a URL such as `postgres://app:…@db`, and `password=…`/`token: …` assignments.
+- Every string attribute, the reason and the user agent go through `DefaultPatterns`: PEM private keys, JWTs, `Bearer` credentials and `Basic` credentials (base64 of `user:password`, so prose such as "basic understanding" is kept), provider API keys (`sk-…`, `ghp_…`, `xoxb-…`, `AKIA…` and others), the password of a URL such as `postgres://app:…@db`, and `password=…`/`token: …` assignments.
 - Attribute strings are cut to 1,024 runes, the reason to 2,048 runes and the client fields to 512 runes. An event whose attributes still take more than 16 KiB of JSON fails with `ErrInvalid`.
 
 Add rules for your own data with `NewRedactor`. The defaults stay unless `Rules.NoDefaults` is set:
@@ -206,7 +206,7 @@ func listAudit(w http.ResponseWriter, r *http.Request) error {
 }
 ```
 
-`Page` and `Event` encode as JSON with snake_case fields. `Query.Values` encodes a query back into parameters, for links. Results are ordered by occurrence time and then ID, newest first unless `Ascending` is set. A cursor works only with the query that issued it: `Query.Validate` rejects it otherwise, and stores fail with `ErrBadCursor`. Pages hold `DefaultLimit` (50) events unless `Limit` asks for another number, up to `MaxLimit` (1,000).
+`Page` and `Event` encode as JSON with snake_case fields. `Query.Values` encodes a query back into parameters, for links. Results are ordered by occurrence time and then ID, newest first unless `Ascending` is set. A cursor works only with the query that issued it: `Query.Validate` rejects it otherwise, and stores fail with `ErrBadCursor`, as they do for a forged cursor. Pages hold `DefaultLimit` (50) events unless `Limit` asks for another number, up to `MaxLimit` (1,000).
 
 ### Export events
 
