@@ -412,7 +412,8 @@ func (s *SQL) Query(ctx context.Context, q Query) (Page, error) {
 		dir, cmp = "ASC", ">"
 	}
 	if q.Cursor != "" {
-		where = append(where, "(occurred_at "+cmp+" @cursor_at OR (occurred_at = @cursor_at AND id "+cmp+" @cursor_id))")
+		// A row comparison starts the index scan at the cursor.
+		where = append(where, "(occurred_at, id) "+cmp+" (@cursor_at, @cursor_id)")
 		args["cursor_at"], args["cursor_id"] = s.at(pos.OccurredAt), pos.ID
 	}
 	sql := `SELECT ` + eventColumns + ` FROM ` + s.events
