@@ -48,8 +48,15 @@ func TestNewSQLChecks(t *testing.T) {
 	if _, err := NewSQL(nil, SQLConfig{}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("nil db = %v", err)
 	}
-	if _, err := NewSQL(db, SQLConfig{Table: "Bad-Name"}); !errors.Is(err, ErrInvalid) {
-		t.Fatalf("bad table = %v", err)
+	for _, table := range []string{"bad-name", "1events", "app.events", strings.Repeat("a", 42)} {
+		if _, err := NewSQL(db, SQLConfig{Table: table}); !errors.Is(err, ErrInvalid) {
+			t.Errorf("table %q = %v", table, err)
+		}
+	}
+	for _, table := range []string{"Audit_Events", strings.Repeat("a", 41)} {
+		if _, err := NewSQL(db, SQLConfig{Table: table}); err != nil {
+			t.Errorf("table %q = %v", table, err)
+		}
 	}
 	my, err := cask.New(db.Pool(), cask.Config{Dialect: cask.MySQL(func(error) cask.Class { return cask.Other })})
 	if err != nil {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 	"time"
 	"uuid"
@@ -15,8 +14,8 @@ import (
 // SQLConfig configures a SQL store.
 type SQLConfig struct {
 	// Table is the events table, "wake_events" by default. The chain heads
-	// live in Table + "_heads". Names are lower-case letters, digits and
-	// underscores.
+	// live in Table + "_heads". Names are ASCII letters, digits and
+	// underscores, up to 41 bytes, without a schema.
 	Table string `toml:"table" json:"table" env:"TABLE" default:"wake_events" usage:"audit events table; heads go in <table>_heads"`
 }
 
@@ -33,8 +32,6 @@ type SQL struct {
 	heads  string
 }
 
-var tableName = regexp.MustCompile(`^[a-z_][a-z0-9_]{0,40}$`)
-
 // NewSQL returns a SQL store on db. Create its tables with CreateTables, or
 // put Schema in a migration. It fails with ErrInvalid for an invalid table
 // name or a dialect other than PostgreSQL and SQLite.
@@ -46,8 +43,11 @@ func NewSQL(db *cask.DB, cfg SQLConfig) (*SQL, error) {
 	if table == "" {
 		table = "wake_events"
 	}
-	if !tableName.MatchString(table) {
-		return nil, invalidf("table name %q is not lower-case letters, digits and underscores", table)
+	switch schema, _, err := cask.SplitName(table, 41); {
+	case err != nil:
+		return nil, invalidf("table: %v", err)
+	case schema != "":
+		return nil, invalidf("table name %q has a schema: use the connection's search_path", table)
 	}
 	s := &SQL{db: db, events: table, heads: table + "_heads"}
 	switch d := db.Dialect(); {

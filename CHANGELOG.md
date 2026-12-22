@@ -8,9 +8,10 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- `SQLConfig.Table` may contain upper-case letters, as the tables of the other Luminyra libraries may. PostgreSQL folds them.
 - `SQL.Query` compares the cursor as a row, `(occurred_at, id) < (...)`, so that a page deep in the trail costs the same as the first one instead of a scan from the start of the trail.
 - `SQL.CreateTables` joins the transaction of the store's `cask.DB` in its context, and its statements reach cask's hooks.
-- Requires cask v0.6.0.
+- Requires the cask release after v0.7.0, for `cask.SplitName`.
 
 ### Fixed
 
