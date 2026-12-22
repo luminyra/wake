@@ -75,12 +75,11 @@ func (s *SQL) Schema() []string {
 	return out
 }
 
-// CreateTables runs Schema. Prefer a migration in production.
+// CreateTables runs Schema, in the transaction in ctx if there is one.
+// Prefer a migration in production.
 func (s *SQL) CreateTables(ctx context.Context) error {
 	for _, stmt := range s.Schema() {
-		// The pool runs the DDL unchanged: cask would read the $$ of a
-		// PostgreSQL function body as parameters.
-		if _, err := s.db.Pool().ExecContext(ctx, stmt); err != nil {
+		if _, err := s.db.Exec(ctx, stmt); err != nil {
 			return fmt.Errorf("wake: create tables: %w", err)
 		}
 	}

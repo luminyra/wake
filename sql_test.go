@@ -83,6 +83,37 @@ func TestNewSQLChecks(t *testing.T) {
 	}
 }
 
+// CreateTables joins the transaction in its context.
+func testCreateTablesInTx(t *testing.T, db *cask.DB, table string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	s, err := NewSQL(db, SQLConfig{Table: table})
+	if err != nil {
+		t.Fatal(err)
+	}
+	abort := errors.New("abort")
+	err = db.Tx(ctx, func(ctx context.Context) error {
+		if err := s.CreateTables(ctx); err != nil {
+			return err
+		}
+		if _, err := s.Query(ctx, Query{}); err != nil {
+			return err
+		}
+		return abort
+	})
+	if !errors.Is(err, abort) {
+		t.Fatalf("create tables in a transaction: %v", err)
+	}
+	if _, err := s.Query(ctx, Query{}); err == nil {
+		t.Fatal("the tables outlived the transaction that created them")
+	}
+}
+
+func TestSQLiteCreateTablesInTx(t *testing.T) {
+	testCreateTablesInTx(t, openSQLite(t), "wake_events")
+}
+
 func TestSQLScanners(t *testing.T) {
 	var x text
 	if err := x.Scan([16]byte{1}); err != nil || x != "01000000-0000-0000-0000-000000000000" {

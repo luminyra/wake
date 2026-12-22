@@ -56,6 +56,10 @@ func TestIntegrationPostgresAppendOnly(t *testing.T) {
 	}
 }
 
+func TestIntegrationPostgresCreateTablesInTx(t *testing.T) {
+	testCreateTablesInTx(t, openPostgres(t), fmt.Sprintf("wake_tx_%d", tables.Add(1)))
+}
+
 func TestIntegrationOutboxExport(t *testing.T) {
 	db := openPostgres(t)
 	ctx := t.Context()
