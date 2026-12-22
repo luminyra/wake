@@ -10,6 +10,7 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - `SQL.Query` compares the cursor as a row, `(occurred_at, id) < (...)`, so that a page deep in the trail costs the same as the first one instead of a scan from the start of the trail.
 - `SQL.CreateTables` joins the transaction of the store's `cask.DB` in its context, and its statements reach cask's hooks.
+- Requires cask v0.6.0.
 
 ### Fixed
 

@@ -50,12 +50,12 @@ func NewSQL(db *cask.DB, cfg SQLConfig) (*SQL, error) {
 		return nil, invalidf("table name %q is not lower-case letters, digits and underscores", table)
 	}
 	s := &SQL{db: db, events: table, heads: table + "_heads"}
-	switch db.Dialect().Name() {
-	case "postgresql":
+	switch d := db.Dialect(); {
+	case d.Is(cask.Postgres):
 		s.pg = true
-	case "sqlite":
+	case d.Is(cask.SQLite):
 	default:
-		return nil, invalidf("dialect %s is not supported", db.Dialect().Name())
+		return nil, invalidf("dialect %s is not supported", d.Name())
 	}
 	return s, nil
 }
