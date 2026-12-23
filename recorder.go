@@ -3,6 +3,7 @@ package wake
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"time"
 	"uuid"
 
@@ -27,6 +28,12 @@ type Options struct {
 	// checks. Appends to one stream then wait for each other until the
 	// transaction that holds the stream's head ends.
 	Chain bool
+	// ChainOnly says that every event of the store is chained: Verify then
+	// reports an unchained event as a break, since only a writer that
+	// bypasses wake adds one. Leave it unset while a store holds events
+	// from before Chain was set, or from a Recorder without it. It needs
+	// Chain.
+	ChainOnly bool
 	// Stream names the stream of an event recorded without one, such as
 	// from its resource's parent. Nil, or an empty result, uses
 	// DefaultStream.
@@ -55,6 +62,9 @@ type Recorder struct {
 func New(store Store, opts Options) (*Recorder, error) {
 	if store == nil {
 		return nil, invalidf("nil store")
+	}
+	if opts.ChainOnly && !opts.Chain {
+		return nil, invalidf("ChainOnly without Chain")
 	}
 	if opts.Redactor == nil {
 		opts.Redactor = defaultRedactor
@@ -177,9 +187,10 @@ var verifyBatch = 500
 
 // Verify checks the hash chain of stream from its anchor to its head: that
 // no event is missing, and that every event's hash covers its fields and
-// the previous hash. Unchained events, and events appended after Verify
-// read the head, are not checked. A break fails with a *ChainError, which
-// wraps ErrTampered.
+// the previous hash, and that no event sits outside the two. Unchained
+// events are ignored, or a break with Options.ChainOnly, and the hashes of
+// events appended after Verify read the head are not checked. A break fails
+// with a *ChainError, which wraps ErrTampered.
 func (r *Recorder) Verify(ctx context.Context, stream string) (Report, error) {
 	for attempt := 0; ; attempt++ {
 		rep, retry, err := r.verify(ctx, stream)
@@ -220,7 +231,52 @@ func (r *Recorder) verify(ctx context.Context, stream string) (Report, bool, err
 	if err := c.End(head); err != nil {
 		return Report{}, false, err
 	}
+	if err := r.stray(ctx, stream, head); err != nil {
+		return Report{}, false, err
+	}
 	return Report{Stream: stream, Checked: checked, Head: head}, false, nil
+}
+
+// stray looks for events of stream that the walk from head's anchor to head
+// does not reach, but that a query returns all the same.
+func (r *Recorder) stray(ctx context.Context, stream string, head Head) error {
+	first := func(after, upTo int64) (*Event, error) {
+		if after >= upTo {
+			return nil, nil
+		}
+		events, err := r.store.Chain(ctx, stream, after, upTo, 1)
+		if err != nil || len(events) == 0 {
+			return nil, err
+		}
+		return &events[0], nil
+	}
+	if r.opts.ChainOnly {
+		if e, err := first(math.MinInt64, 0); err != nil {
+			return err
+		} else if e != nil {
+			return &ChainError{Stream: stream, Seq: e.Seq, Problem: "unchained event"}
+		}
+	}
+	// Purge removes everything up to the anchor it sets.
+	if e, err := first(0, head.PurgedSeq); err != nil {
+		return err
+	} else if e != nil {
+		return &ChainError{Stream: stream, Seq: e.Seq, Problem: "event before the anchor"}
+	}
+	e, err := first(head.Seq, math.MaxInt64)
+	if err != nil || e == nil {
+		return err
+	}
+	// An event commits together with its head, so the head read after it
+	// covers it, unless it was not appended.
+	now, err := r.store.Head(ctx, stream)
+	if err != nil {
+		return err
+	}
+	if e.Seq > now.Seq {
+		return &ChainError{Stream: stream, Seq: e.Seq, Problem: "event after the head"}
+	}
+	return nil
 }
 
 // Purge removes the events of stream that occurred before before and
@@ -257,7 +313,9 @@ func (r *Recorder) Retain(ctx context.Context, keep func(stream string) time.Dur
 	return total, nil
 }
 
-// Streams lists the streams that hold events.
+// Streams lists the streams that hold events or a chain, in order: also a
+// chain whose events were all purged, or deleted by someone who bypassed
+// wake, which Verify tells apart.
 func (r *Recorder) Streams(ctx context.Context) ([]string, error) {
 	return r.store.Streams(ctx)
 }

@@ -6,6 +6,19 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- `Options.ChainOnly` makes `Verify` report an unchained event as a break, for stores whose events are all chained.
+
+### Changed
+
+- `Streams` also lists the streams that have a chain head but no events. A chain whose events were all deleted no longer escapes a job that verifies every stream; one that was purged verifies with nothing checked. A `Store` of your own has to do the same, and its `Chain` has to return unchained events for a range that includes 0.
+- `Retain` calls its function for those streams too, and fails on a chain whose events were deleted.
+
+### Fixed
+
+- `Verify` reports events numbered at or before the anchor, or after the head, instead of ignoring them. That includes events whose head was deleted.
+
 ## [0.3.0] - 2026-12-23
 
 Released as `v0.3.0`.

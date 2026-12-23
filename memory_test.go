@@ -29,6 +29,14 @@ func memoryHarness(t *testing.T) harness {
 			defer m.mu.Unlock()
 			i := slices.IndexFunc(m.events, func(e stored) bool { return e.Stream == stream && e.Seq == seq })
 			switch change {
+			case "insert":
+				e := m.events[slices.IndexFunc(m.events, func(e stored) bool { return e.Stream == stream })]
+				e.ID, e.Seq, e.PrevHash, e.Hash = "forged", seq, "", ""
+				m.events = append(m.events, e)
+			case "delete-events":
+				m.events = slices.DeleteFunc(m.events, func(e stored) bool { return e.Stream == stream })
+			case "delete-head":
+				delete(m.heads, stream)
 			case "reason":
 				m.events[i].Reason = "edited"
 			case "attrs":

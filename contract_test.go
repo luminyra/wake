@@ -360,6 +360,73 @@ func runContract(t *testing.T, newHarness func(t *testing.T) harness) {
 		}
 	})
 
+	t.Run("VerifyFindsWhatTheWalkDoesNotReach", func(t *testing.T) {
+		for _, c := range []struct {
+			change   string
+			purge    int   // events purged before the change
+			at, want int64 // the seq that change takes, and the one reported
+			any      bool  // reported without ChainOnly
+		}{
+			{"insert", 0, 0, 0, false},
+			{"insert", 2, 0, 0, false},
+			{"insert", 2, 1, 1, true},
+			{"insert", 0, 5, 5, true},
+			{"delete-events", 0, 0, 1, true},
+			{"delete-events", 2, 0, 3, true},
+			{"delete-head", 0, 0, 1, true},
+		} {
+			t.Run(fmt.Sprintf("%s/%d/%d", c.change, c.purge, c.at), func(t *testing.T) {
+				h := newHarness(t)
+				r, clk := newRecorder(t, h, Options{Chain: true, ChainOnly: true})
+				loose, _ := New(h.store, Options{Chain: true})
+				for i := range 3 {
+					e := event("doc.edit", fmt.Sprint(i))
+					e.Stream = "chain"
+					mustRecord(t, r, ctx, e)
+					clk.add(time.Hour)
+				}
+				if n, err := r.Purge(ctx, "chain", epoch.Add(time.Duration(c.purge)*time.Hour)); err != nil || n != int64(c.purge) {
+					t.Fatalf("purge = %d, %v", n, err)
+				}
+				if _, err := r.Verify(ctx, "chain"); err != nil {
+					t.Fatal(err)
+				}
+				h.tamper(t, c.change, "chain", c.at)
+				if streams, err := r.Streams(ctx); err != nil || !slices.Equal(streams, []string{"chain"}) {
+					t.Fatalf("streams = %v, %v", streams, err)
+				}
+				_, err := r.Verify(ctx, "chain")
+				var ce *ChainError
+				if !errors.As(err, &ce) || ce.Seq != c.want || ce.Stream != "chain" {
+					t.Fatalf("verify = %v", err)
+				}
+				if _, err := loose.Verify(ctx, "chain"); errors.Is(err, ErrTampered) != c.any {
+					t.Fatalf("verify without ChainOnly = %v", err)
+				}
+			})
+		}
+	})
+
+	t.Run("VerifyWhileAppending", func(t *testing.T) {
+		h := newHarness(t)
+		r, _ := newRecorder(t, h, Options{Chain: true, ChainOnly: true})
+		mustRecord(t, r, ctx, event("doc.edit", "first"))
+		var wg sync.WaitGroup
+		defer wg.Wait()
+		wg.Go(func() {
+			for i := range 50 {
+				if _, err := r.Record(ctx, event("doc.edit", fmt.Sprint(i))); err != nil {
+					t.Error(err)
+				}
+			}
+		})
+		for range 20 {
+			if _, err := r.Verify(ctx, DefaultStream); err != nil {
+				t.Error(err)
+			}
+		}
+	})
+
 	t.Run("ConcurrentChainedAppends", func(t *testing.T) {
 		h := newHarness(t)
 		r, _ := newRecorder(t, h, Options{Chain: true})

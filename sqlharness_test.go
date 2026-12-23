@@ -76,6 +76,14 @@ func sqlHarness(t *testing.T, db *cask.DB, table string) harness {
 			exec(t, drop)
 			where := " WHERE stream = " + ph(1) + " AND seq = " + ph(2)
 			switch change {
+			case "insert":
+				exec(t, `INSERT INTO wake_events (id, stream, seq, occurred_at, recorded_at, actor_kind, actor_id, action, resource_type, outcome)
+					SELECT '01890000-0000-7000-8000-00000000000`+fmt.Sprint(seq+1)+`', stream, `+fmt.Sprint(seq)+`, occurred_at, recorded_at, actor_kind, actor_id, action, resource_type, outcome
+					FROM wake_events WHERE stream = `+ph(1)+` ORDER BY seq LIMIT 1`, stream)
+			case "delete-events":
+				exec(t, "DELETE FROM wake_events WHERE stream = "+ph(1), stream)
+			case "delete-head":
+				exec(t, "DELETE FROM wake_events_heads WHERE stream = "+ph(1), stream)
 			case "reason":
 				exec(t, "UPDATE wake_events SET reason = 'edited'"+where, stream, seq)
 			case "attrs":

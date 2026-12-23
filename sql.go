@@ -431,7 +431,7 @@ func (s *SQL) Query(ctx context.Context, q Query) (Page, error) {
 	return q.Page(events), nil
 }
 
-// Chain returns chained events of stream in Seq order.
+// Chain returns events of stream in Seq order.
 func (s *SQL) Chain(ctx context.Context, stream string, after, upTo int64, limit int) ([]Event, error) {
 	rows, err := s.db.List[eventRow](ctx, `SELECT `+eventColumns+` FROM `+s.events+`
 		WHERE stream = @stream AND seq > @after AND seq <= @up_to ORDER BY seq LIMIT @limit`,
@@ -498,9 +498,10 @@ func (s *SQL) Purge(ctx context.Context, stream string, before time.Time) (int64
 	return n, err
 }
 
-// Streams lists the streams that hold events.
+// Streams lists the streams that hold events or have a head.
 func (s *SQL) Streams(ctx context.Context) ([]string, error) {
-	return s.db.List[string](ctx, `SELECT DISTINCT stream FROM `+s.events+` ORDER BY stream`)
+	return s.db.List[string](ctx, `SELECT stream FROM `+s.events+`
+		UNION SELECT stream FROM `+s.heads+` ORDER BY stream`)
 }
 
 var _ Store = (*SQL)(nil)

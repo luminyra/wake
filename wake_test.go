@@ -130,6 +130,9 @@ func TestRecordValidates(t *testing.T) {
 		Attrs: map[string]any{"a": strings.Repeat("x", 30)}}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("large attrs = %v", err)
 	}
+	if _, err := New(NewMemory(), Options{ChainOnly: true}); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
 	if _, err := New(nil, Options{}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("nil store = %v", err)
 	}

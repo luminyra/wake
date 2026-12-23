@@ -111,7 +111,7 @@ func (m *Memory) Query(ctx context.Context, q Query) (Page, error) {
 	return q.Page(out[:min(len(out), q.Size()+1)]), nil
 }
 
-// Chain returns chained events of stream in Seq order.
+// Chain returns events of stream in Seq order.
 func (m *Memory) Chain(ctx context.Context, stream string, after, upTo int64, limit int) ([]Event, error) {
 	defer m.lock(ctx)()
 	var out []Event
@@ -165,12 +165,15 @@ func (m *Memory) Purge(ctx context.Context, stream string, before time.Time) (in
 	return n, nil
 }
 
-// Streams lists the streams that hold events.
+// Streams lists the streams that hold events or have a head.
 func (m *Memory) Streams(ctx context.Context) ([]string, error) {
 	defer m.lock(ctx)()
 	seen := map[string]bool{}
 	for _, e := range m.events {
 		seen[e.Stream] = true
+	}
+	for s := range m.heads {
+		seen[s] = true
 	}
 	return slices.Sorted(maps.Keys(seen)), nil
 }

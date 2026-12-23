@@ -158,7 +158,7 @@ Logging an `Event` with slog prints its ID, stream, actor, action, resource, out
 
 ### Verify the chain
 
-With `Options.Chain`, `Verify` reads a stream from its anchor to its head and checks that no event is missing and that every hash covers its event and the previous hash:
+With `Options.Chain`, `Verify` reads a stream from its anchor to its head and checks that no event is missing, that every hash covers its event and the previous hash, and that no event sits before the anchor or after the head:
 
 ```go
 report, err := audit.Verify(ctx, orgID)
@@ -168,7 +168,11 @@ if errors.As(err, &broken) { // also errors.Is(err, wake.ErrTampered)
 }
 ```
 
-Run it from a scheduled job over `audit.Streams(ctx)`. Copy `report.Head` somewhere the database's administrators cannot write, such as another system, a signed log, or an exported event. A chain only proves that each event follows the one before it. Whoever can rewrite every row and the head can rewrite the whole chain, and only a head kept elsewhere exposes that.
+Run it from a scheduled job over `audit.Streams(ctx)`, which also lists a chain whose events are all gone, so that deleting a whole stream shows.
+
+`Verify` ignores unchained events, because a store may mix them with chained ones. If every event of your store is chained, set `Options.ChainOnly`: `Verify` then reports an unchained event, which someone could otherwise insert to add a record to the trail. Do not set it on a store with events from before you set `Chain`, until those are purged.
+
+Copy `report.Head` somewhere the database's administrators cannot write, such as another system, a signed log, or an exported event. A chain only proves that each event follows the one before it. Whoever can rewrite every row and the head can rewrite the whole chain, and only a head kept elsewhere exposes that.
 
 `Hash`, `Link` and `Checker` are exported, so that a system receiving exported events can check the chain itself.
 
@@ -265,7 +269,7 @@ The PostgreSQL schema has a primary key on the ID, a unique `(stream, seq)` for 
 
 - An event recorded in a transaction of the store's `cask.DB` commits and rolls back with it. Use the same `*cask.DB`: a transaction is found through the context and belongs to one DB. With `Export`, the staged message shares that transaction.
 - Secrets matching the redaction rules never reach the store, the export or a log record of an `Event`. Redaction cannot recognize a secret it has no rule for: name sensitive attributes by key, or add patterns.
-- `Verify` detects a changed field, a removed event, a removed tail, and an event inserted into the chain unless every later hash and the head were recomputed too. It does not cover unchained events, and it cannot detect a rewrite of the whole chain together with its head. Keep heads elsewhere for that.
+- `Verify` detects a changed field, a removed event, a removed tail, and an event inserted into the chain unless every later hash and the head were recomputed too. It covers unchained events only with `Options.ChainOnly`. It cannot detect a rewrite of the whole chain together with its head, a stream deleted together with its head, or a head whose anchor was moved to pass a deletion off as a purge. Keep heads elsewhere for that.
 - `Purge` keeps every remaining chained event verifiable. The anchor lives in the heads table, so protect that table like the events.
 - Pagination is stable: the order by occurrence time and ID is total and does not change. An event committed later with an earlier occurrence time can appear on a page already read.
 - Supported databases are PostgreSQL and SQLite. SQLite serializes writers, so use it for tests and single-process tools. MySQL is not supported yet.

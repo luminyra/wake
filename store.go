@@ -22,8 +22,9 @@ type Store interface {
 	Append(ctx context.Context, e *Event, chain bool) error
 	// Query returns the page of events that q selects, in q's order.
 	Query(ctx context.Context, q Query) (Page, error)
-	// Chain returns up to limit chained events of stream with after < Seq
-	// <= upTo, in Seq order.
+	// Chain returns up to limit events of stream with after < Seq <= upTo,
+	// in Seq order. Unchained events have Seq 0: a range that includes 0
+	// returns them.
 	Chain(ctx context.Context, stream string, after, upTo int64, limit int) ([]Event, error)
 	// Head returns the head of stream's chain, zero if it has none.
 	Head(ctx context.Context, stream string) (Head, error)
@@ -32,6 +33,6 @@ type Store interface {
 	// did, whose last event becomes the head's anchor. It returns how
 	// many events it removed.
 	Purge(ctx context.Context, stream string, before time.Time) (int64, error)
-	// Streams lists the streams that hold events, in order.
+	// Streams lists the streams that hold events or have a head, in order.
 	Streams(ctx context.Context) ([]string, error)
 }
