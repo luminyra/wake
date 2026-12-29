@@ -452,16 +452,19 @@ func (s *SQL) Head(ctx context.Context, stream string) (Head, error) {
 func (s *SQL) Purge(ctx context.Context, stream string, before time.Time) (int64, error) {
 	var n int64
 	err := s.db.Tx(ctx, func(ctx context.Context) error {
-		n = 0
+		var removedTotal int64
 		args := cask.Args{"stream": stream, "before": s.at(before)}
 		res, err := s.db.Exec(ctx, `DELETE FROM `+s.events+`
 			WHERE stream = @stream AND seq = 0 AND occurred_at < @before`, args)
 		if err != nil {
 			return err
 		}
-		n, _ = res.RowsAffected()
+		removedTotal, _ = res.RowsAffected()
 		head, err := s.head(ctx, stream, true)
 		if err != nil || head.Seq == head.PurgedSeq {
+			if err == nil {
+				n = removedTotal
+			}
 			return err
 		}
 		// The prefix ends before the first chained event that is kept.
@@ -476,6 +479,7 @@ func (s *SQL) Purge(ctx context.Context, stream string, before time.Time) (int64
 			cut = kept - 1
 		}
 		if cut <= head.PurgedSeq {
+			n = removedTotal
 			return nil
 		}
 		args["cut"] = cut
@@ -489,12 +493,18 @@ func (s *SQL) Purge(ctx context.Context, stream string, before time.Time) (int64
 			return err
 		}
 		removed, _ := res.RowsAffected()
-		n += removed
+		removedTotal += removed
 		args["hash"] = hash
 		_, err = s.db.Exec(ctx, `UPDATE `+s.heads+` SET purged_seq = @cut, purged_hash = @hash
 			WHERE stream = @stream`, args)
+		if err == nil {
+			n = removedTotal
+		}
 		return err
 	})
+	if err != nil {
+		return 0, err
+	}
 	return n, err
 }
 

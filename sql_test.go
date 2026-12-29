@@ -43,6 +43,50 @@ func TestSQLAppendOnly(t *testing.T) {
 	}
 }
 
+func TestSQLPurgeReturnsZeroWhenTransactionRollsBack(t *testing.T) {
+	db := openSQLite(t)
+	s, err := NewSQL(db, SQLConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateTables(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	r, err := New(s, Options{Chain: true, Now: func() time.Time { return epoch }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustRecord(t, r, t.Context(), Event{
+		Stream: "rollback", Actor: UserActor("u1"), Action: "doc.edit",
+		Resource: Resource{Type: "doc", ID: "chained"}, Outcome: Success,
+		OccurredAt: epoch,
+	})
+	plain, err := New(s, Options{Now: func() time.Time { return epoch }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustRecord(t, plain, t.Context(), Event{
+		Stream: "rollback", Actor: UserActor("u1"), Action: "doc.edit",
+		Resource: Resource{Type: "doc", ID: "plain"}, Outcome: Success,
+		OccurredAt: epoch,
+	})
+	if _, err := db.Exec(t.Context(), `CREATE TRIGGER reject_purge BEFORE UPDATE ON wake_events_heads
+		BEGIN SELECT RAISE(ABORT, 'reject purge'); END`); err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.Purge(t.Context(), "rollback", epoch.Add(time.Hour))
+	if err == nil || n != 0 {
+		t.Fatalf("purge = %d, %v", n, err)
+	}
+	p, err := s.Query(t.Context(), Query{Stream: "rollback", Ascending: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Events) != 2 {
+		t.Fatalf("events after rollback = %d", len(p.Events))
+	}
+}
+
 func TestNewSQLChecks(t *testing.T) {
 	db := openSQLite(t)
 	if _, err := NewSQL(nil, SQLConfig{}); !errors.Is(err, ErrInvalid) {

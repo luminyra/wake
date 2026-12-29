@@ -305,10 +305,10 @@ func (r *Recorder) Retain(ctx context.Context, keep func(stream string) time.Dur
 			continue
 		}
 		n, err := r.Purge(ctx, s, now.Add(-d))
-		total += n
 		if err != nil {
 			return total, err
 		}
+		total += n
 	}
 	return total, nil
 }

@@ -331,6 +331,7 @@ func TestChainPrimitives(t *testing.T) {
 type failing struct {
 	*Memory
 	head, chain, streams, purge error
+	purgeN                      int64
 	moveAnchor                  bool
 }
 
@@ -361,7 +362,7 @@ func (f *failing) Streams(ctx context.Context) ([]string, error) {
 
 func (f *failing) Purge(ctx context.Context, s string, before time.Time) (int64, error) {
 	if f.purge != nil {
-		return 0, f.purge
+		return f.purgeN, f.purge
 	}
 	return f.Memory.Purge(ctx, s, before)
 }
@@ -392,6 +393,20 @@ func TestStoreErrors(t *testing.T) {
 	f.purge, f.moveAnchor = nil, true
 	if _, err := r.Verify(ctx, DefaultStream); !errors.Is(err, ErrTampered) {
 		t.Fatal(err)
+	}
+}
+
+func TestRetainDoesNotCountFailedPurge(t *testing.T) {
+	boom := errors.New("boom")
+	f := &failing{Memory: NewMemory(), purge: boom, purgeN: 7}
+	r, err := New(f, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mustRecord(t, r, t.Context(), event("doc.edit", "d1"))
+	n, err := r.Retain(t.Context(), func(string) time.Duration { return time.Hour })
+	if !errors.Is(err, boom) || n != 0 {
+		t.Fatalf("retain = %d, %v", n, err)
 	}
 }
 
