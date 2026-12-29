@@ -6,6 +6,14 @@ project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-30
+
+Released as `v0.4.2`.
+
+### Fixed
+
+- Report only committed purge counts when a transaction fails.
+
 ## [0.4.1] - 2026-12-29
 
 Released as `v0.4.1`.
